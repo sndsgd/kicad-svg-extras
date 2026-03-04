@@ -227,6 +227,16 @@ def main():
         help="Ignore net colors defined in the KiCad project file.",
     )
     parser.add_argument(
+        "--default-color",
+        type=str,
+        metavar="COLOR",
+        help=(
+            "Set default color for nets without explicit color assignment. "
+            "Supports hex (#FF0000), RGB (rgb(255,0,0)), or named colors (red). "
+            "Use with --ignore-project-colors to override all project colors."
+        ),
+    )
+    parser.add_argument(
         "-t",
         "--theme",
         type=str,
@@ -317,6 +327,16 @@ def main():
                 logger.error(f"Invalid color '{color_value}' for net '{net_name}': {e}")
                 sys.exit(1)
 
+    # Parse default color if specified
+    default_color = None
+    if args.default_color:
+        try:
+            default_color = parse_color(args.default_color)
+            logger.info(f"Using default color for unmatched nets: {default_color}")
+        except Exception as e:
+            logger.error(f"Invalid default color '{args.default_color}': {e}")
+            sys.exit(1)
+
     net_names = svg_generator.get_net_names(Path(args.pcb_file))
 
     # Resolve colors for nets with user-provided configuration only
@@ -326,6 +346,9 @@ def main():
         if color:  # Only include nets with user-defined colors
             resolved_net_colors[net_name] = color
             logger.debug(f"Resolved color for net '{net_name}': {color}")
+        elif default_color:
+            resolved_net_colors[net_name] = default_color
+            logger.debug(f"Using default color for net '{net_name}': {default_color}")
         else:
             logger.debug(
                 f"No custom color defined for net '{net_name}', using KiCad default"
